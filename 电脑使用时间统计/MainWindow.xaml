@@ -53,19 +53,24 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <!-- 顶部：日期导航 -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
-                <Button x:Name="PrevButton" Content="‹" Click="PrevDate_Click"
+            <Grid Grid.Row="0" HorizontalAlignment="Left" Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26"/>
+                    <ColumnDefinition Width="68"/>
+                    <ColumnDefinition Width="26"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="PrevButton" Grid.Column="0" Content="‹" Click="PrevDate_Click"
                         FontSize="16" Background="Transparent" BorderThickness="0"
                         Foreground="{DynamicResource SubTextBrush}" Cursor="Hand"
                         Width="26" Height="26" Padding="0"/>
-                <TextBlock x:Name="DateText" Text="今天" FontSize="13"
+                <TextBlock x:Name="DateText" Grid.Column="1" Text="今天" FontSize="13"
                            Foreground="{DynamicResource SubTextBrush}"
-                           VerticalAlignment="Center" Margin="4,0,4,0"/>
-                <Button x:Name="NextButton" Content="›" Click="NextDate_Click"
+                           TextAlignment="Center" VerticalAlignment="Center"/>
+                <Button x:Name="NextButton" Grid.Column="2" Content="›" Click="NextDate_Click"
                         FontSize="16" Background="Transparent" BorderThickness="0"
                         Foreground="{DynamicResource SubTextBrush}" Cursor="Hand"
                         Width="26" Height="26" Padding="0"/>
-            </StackPanel>
+            </Grid>
 
             <!-- 总时长 + 圆环 -->
             <Grid Grid.Row="1" Margin="0,4,0,14">
