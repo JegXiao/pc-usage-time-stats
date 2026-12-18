@@ -45,7 +45,15 @@
     </shell:WindowChrome.WindowChrome>
 
     <Border Background="{DynamicResource CardBrush}" CornerRadius="24" Padding="24,22">
-        <Grid>
+        <!-- 右键菜单挂在有背景的 Border 上，整张卡片任意位置都能触发 -->
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="详细统计" Click="Detail_Click"/>
+            </ContextMenu>
+        </Border.ContextMenu>
+
+        <!-- Background=Transparent 让卡片内的空白区域也参与命中测试 -->
+        <Grid Background="Transparent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -128,12 +136,6 @@
                     BorderThickness="0" Opacity="0.4" Cursor="Hand"
                     ToolTip="调整大小"
                     Click="ResizeMode_Click"/>
-
-            <Grid.ContextMenu>
-                <ContextMenu>
-                    <MenuItem Header="详细统计" Click="Detail_Click"/>
-                </ContextMenu>
-            </Grid.ContextMenu>
         </Grid>
     </Border>
 </Window>

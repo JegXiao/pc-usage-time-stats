@@ -9,13 +9,17 @@
         <Nullable>enable</Nullable>
         <RootNamespace>ComputerUsageStats</RootNamespace>
         <ApplicationIcon>app.ico</ApplicationIcon>
-        <Version>2.9.0.0</Version>
-        <FileVersion>2.9.0.0</FileVersion>
-        <ProductVersion>2.9</ProductVersion>
+        <Version>2.23.0.0</Version>
+        <FileVersion>2.23.0.0</FileVersion>
+        <ProductVersion>2.23</ProductVersion>
     </PropertyGroup>
 
     <ItemGroup>
-        <Resource Include="app.ico"/>
+        <Resource Include="app.ico" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="TinyPinyin.Net" Version="1.0.2" />
     </ItemGroup>
 
 </Project>

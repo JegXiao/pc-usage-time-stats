@@ -27,6 +27,13 @@ public class AppUsageTracker
 
     private readonly Dictionary<int, string> _displayNames = new();
 
+    /// <summary>各应用最后一次被计时的时刻（仅内存，重启后为空）。</summary>
+    private readonly Dictionary<string, DateTime> _lastSeen = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>查询某应用最后一次被计时的时间。</summary>
+    public bool TryGetLastSeen(string displayName, out DateTime when) =>
+        _lastSeen.TryGetValue(displayName, out when);
+
     /// <summary>轮询一次：把 interval 秒计入当前前台应用；跨天时归档到正确的日期。</summary>
     public void Record(UsageStore store, double intervalSeconds)
     {
@@ -35,21 +42,20 @@ public class AppUsageTracker
         if (procName == null)
             return;
 
-        // 前台是自己的进程时不计入（防御：正常情况下小组件不抢焦点）
-        if (pid == Environment.ProcessId)
+        // 注：不排除自身进程——详情统计窗口被使用时会正常计入"电脑使用时间统计"。
+        // 小组件本体带 WS_EX_NOACTIVATE 不抢焦点，因此不会自己给自己刷时长。
+
+        // 锁屏界面（LockApp.exe）不计入，避免待机时间被算作使用
+        if (procName.Equals("LockApp", StringComparison.OrdinalIgnoreCase) ||
+            display.StartsWith("LockApp", StringComparison.OrdinalIgnoreCase))
             return;
 
-        // 选项：不统计锁屏界面（锁屏时前台是 LockApp.exe，会白算待机时间）
-        if (AppSettings.Instance.ExcludeLockApp &&
-            (procName.Equals("LockApp", StringComparison.OrdinalIgnoreCase) ||
-             display.StartsWith("LockApp", StringComparison.OrdinalIgnoreCase)))
-            return;
-
-        // 选项：只显示桌面（无窗口激活）时不统计
-        if (AppSettings.Instance.SkipDesktopOnly && IsDesktopWindow(GetForegroundWindow()))
+        // 仅显示桌面、没有窗口激活时不计时
+        if (IsDesktopWindow(GetForegroundWindow()))
             return;
 
         store.AddSeconds(now.ToString("yyyy-MM-dd"), now.Hour, display, (long)Math.Round(intervalSeconds));
+        _lastSeen[display] = now;
     }
 
     /// <summary>判断窗口是否为桌面本身（点桌面、Win+D 之后的前台窗口）。</summary>
@@ -87,8 +93,10 @@ public class AppUsageTracker
 
         if (!_displayNames.TryGetValue((int)pid, out var display))
         {
-            display = GetFileDescription((int)pid) ?? procName;
+            var (desc, path) = GetProcessInfo((int)pid);
+            display = desc ?? procName;
             _displayNames[(int)pid] = display;
+            AppIconProvider.Register(display, path);
         }
 
         var title = new StringBuilder(256);
@@ -97,20 +105,26 @@ public class AppUsageTracker
         return (pid, procName, display);
     }
 
-    private static string? GetFileDescription(int pid)
+    /// <summary>取进程的文件描述（显示名）与可执行文件路径。</summary>
+    private static (string? description, string? path) GetProcessInfo(int pid)
     {
         try
         {
-            using var proc = Process.GetProcessById(pid);
-            var path = proc.MainModule?.FileName;
+            // 优先用更宽松的 API（受保护进程 MainModule 会抛异常）
+            var path = AppIconProvider.GetProcessPath(pid);
+            if (string.IsNullOrEmpty(path))
+                path = Process.GetProcessById(pid).MainModule?.FileName;
+
             if (path == null || !System.IO.File.Exists(path))
-                return null;
+                return (null, null);
+
             var info = FileVersionInfo.GetVersionInfo(path);
-            return string.IsNullOrWhiteSpace(info.FileDescription) ? null : info.FileDescription;
+            var desc = string.IsNullOrWhiteSpace(info.FileDescription) ? null : info.FileDescription;
+            return (desc, path);
         }
         catch
         {
-            return null;
+            return (null, null);
         }
     }
 }

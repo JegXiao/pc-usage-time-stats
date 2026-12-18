@@ -14,6 +14,35 @@
         <SolidColorBrush x:Key="BarBrush" Color="#3D7EF5"/>
         <SolidColorBrush x:Key="BarRestBrush" Color="#E4E6EA"/>
         <SolidColorBrush x:Key="AccentBrush" Color="#FF6B6B"/>
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BarRestBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource BarRestBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.3"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="16">
@@ -59,19 +88,21 @@
             </Grid>
         </Border>
 
-        <!-- 统计选项 -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="4,0,0,10">
-            <CheckBox x:Name="ChkExcludeLockApp" Content="不统计锁屏" FontSize="12"
-                      Foreground="{DynamicResource SubTextBrush}"
-                      VerticalAlignment="Center" Margin="0,0,20,0"
-                      Checked="Option_Changed" Unchecked="Option_Changed"
-                      ToolTip="锁屏界面（LockApp.exe）不计入使用时长"/>
-            <CheckBox x:Name="ChkSkipDesktop" Content="桌面不计时" FontSize="12"
-                      Foreground="{DynamicResource SubTextBrush}"
-                      VerticalAlignment="Center"
-                      Checked="Option_Changed" Unchecked="Option_Changed"
-                      ToolTip="仅显示桌面、没有窗口被激活时不计时"/>
-        </StackPanel>
+        <!-- 日期导航（按当前页签的区间前后翻页） -->
+        <Grid Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="26"/>
+                <ColumnDefinition Width="190"/>
+                <ColumnDefinition Width="26"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="NavPrev" Grid.Column="0" Content="‹" Height="22" Padding="0"
+                    FontSize="14" Click="NavPrev_Click" ToolTip="往前翻"/>
+            <TextBlock x:Name="NavText" Grid.Column="1" Text="今天" FontSize="12"
+                       TextAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource SubTextBrush}"/>
+            <Button x:Name="NavNext" Grid.Column="2" Content="›" Height="22" Padding="0"
+                    FontSize="14" Click="NavNext_Click" ToolTip="往后翻"/>
+        </Grid>
 
         <!-- 内容区 -->
         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
@@ -87,13 +118,34 @@
                                    Margin="0,0,0,8"/>
                         <Canvas x:Name="ChartCanvas" Height="160" HorizontalAlignment="Stretch"
                         SizeChanged="ChartCanvas_SizeChanged"/>
-                        <Canvas x:Name="ChartLabels" Height="22" Margin="0,4,0,0"/>
+                        <Canvas x:Name="ChartLabels" Height="36" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
 
-                <!-- 应用排行 -->
-                <TextBlock Text="应用使用排行" FontSize="13" Foreground="{DynamicResource SubTextBrush}"
-                           Margin="8,0,0,8"/>
+                <!-- 应用排行 + 搜索/排序 -->
+                <Grid Margin="8,0,0,8">
+                    <TextBlock Text="应用使用排行" FontSize="13" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SubTextBrush}"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Grid>
+                            <TextBox x:Name="SearchBox" Width="108" Height="24" FontSize="12"
+                                     VerticalContentAlignment="Center" Padding="6,0"
+                                     Background="{DynamicResource CardBrush}"
+                                     Foreground="{DynamicResource TextBrush}"
+                                     BorderBrush="{DynamicResource BarRestBrush}"
+                                     BorderThickness="1"
+                                     TextChanged="SearchBox_TextChanged"
+                                     ToolTip="输入名称或拼音（全拼/首字母）实时搜索"/>
+                            <TextBlock x:Name="SearchPlaceholder" Text="搜索" FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" Opacity="0.55"
+                                       Margin="8,0,0,0" VerticalAlignment="Center"
+                                       IsHitTestVisible="False"/>
+                        </Grid>
+                        <Button x:Name="SortButton" Content="按时间" Width="62" Height="24"
+                                FontSize="11" Margin="8,0,0,0" Click="SortButton_Click"
+                                ToolTip="切换排序：按时间 → 名称升序 → 名称降序"/>
+                    </StackPanel>
+                </Grid>
                 <Border Background="{DynamicResource CardBrush}" CornerRadius="16" Padding="16,8" Margin="0,0,0,12">
                     <StackPanel x:Name="RankingList"/>
                 </Border>

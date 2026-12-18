@@ -15,6 +15,7 @@ using Color = System.Windows.Media.Color;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
 using Ellipse = System.Windows.Shapes.Ellipse;
+using Image = System.Windows.Controls.Image;
 using Path = System.Windows.Shapes.Path;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 
@@ -60,6 +61,9 @@ public partial class MainWindow : Window
         }
         foreach (var thumb in ResizeOverlay.Children.OfType<System.Windows.Controls.Primitives.Thumb>())
             thumb.DragCompleted += (_, _) => SaveLayout();
+
+        // 补齐应用图标映射（历史应用当前未运行也能显示图标）
+        AppIconProvider.ScanRunning();
 
         _pollTimer.Interval = TimeSpan.FromSeconds(2);
         _pollTimer.Tick += PollTick;
@@ -178,7 +182,7 @@ public partial class MainWindow : Window
         {
             var kv = ordered[i];
             if (i < TopN)
-                AppList.Children.Add(MakeRow(new SolidColorBrush(Palette[i]), kv.Key, kv.Value));
+                AppList.Children.Add(MakeRow(kv.Key, kv.Value, new SolidColorBrush(RingColor(kv.Key, i))));
             else
                 otherSeconds += kv.Value;
         }
@@ -186,24 +190,48 @@ public partial class MainWindow : Window
         if (otherSeconds > 0)
         {
             var restBrush = (Brush)FindResource("RingRestBrush");
-            AppList.Children.Add(MakeRow(restBrush, "其他", otherSeconds));
+            AppList.Children.Add(MakeRow("其他", otherSeconds, restBrush));
         }
     }
 
-    private UIElement MakeRow(Brush dotBrush, string name, long seconds)
+    /// <summary>应用代表色：图标平均色，取不到则用内置调色板。</summary>
+    private static Color RingColor(string appName, int index)
+    {
+        var avg = AppIconProvider.GetAverageColor(appName);
+        return avg ?? Palette[index % Palette.Length];
+    }
+
+    private UIElement MakeRow(string name, long seconds, Brush fallbackBrush)
     {
         var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var dot = new Ellipse
+        // 软件自身图标；取不到时退回色点
+        var icon = AppIconProvider.GetIcon(name);
+        UIElement marker;
+        if (icon != null)
         {
-            Width = 8, Height = 8, Fill = dotBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-            Margin = new Thickness(0, 0, 8, 0),
-        };
-        Grid.SetColumn(dot, 0);
+            marker = new Image
+            {
+                Source = icon,
+                Width = 16, Height = 16,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+        }
+        else
+        {
+            marker = new Ellipse
+            {
+                Width = 8, Height = 8, Fill = fallbackBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+                Margin = new Thickness(4, 0, 12, 0),
+            };
+        }
+        Grid.SetColumn(marker, 0);
 
         var nameText = new TextBlock
         {
@@ -212,9 +240,10 @@ public partial class MainWindow : Window
             Foreground = (Brush)FindResource("TextBrush"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(16, 0, 8, 0),
+            ToolTip = name,
+            Margin = new Thickness(0, 0, 8, 0),
         };
-        Grid.SetColumn(nameText, 0);
+        Grid.SetColumn(nameText, 1);
 
         var timeText = new TextBlock
         {
@@ -223,9 +252,9 @@ public partial class MainWindow : Window
             Foreground = (Brush)FindResource("SubTextBrush"),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Grid.SetColumn(timeText, 1);
+        Grid.SetColumn(timeText, 2);
 
-        grid.Children.Add(dot);
+        grid.Children.Add(marker);
         grid.Children.Add(nameText);
         grid.Children.Add(timeText);
         return grid;
@@ -237,7 +266,8 @@ public partial class MainWindow : Window
         var minutes = seconds % 3600 / 60;
         if (hours > 0 && minutes > 0) return $"{hours} 小时 {minutes} 分钟";
         if (hours > 0) return $"{hours} 小时";
-        return $"{minutes} 分钟";
+        if (minutes > 0) return $"{minutes} 分钟";
+        return $"{seconds} 秒";
     }
 
     // ---- 圆环 ----
@@ -266,7 +296,7 @@ public partial class MainWindow : Window
         long other = ordered.Skip(TopN).Sum(kv => kv.Value);
         var segments = new List<(long seconds, Brush brush)>();
         for (int i = 0; i < ordered.Count && i < TopN; i++)
-            segments.Add((ordered[i].Value, new SolidColorBrush(Palette[i])));
+            segments.Add((ordered[i].Value, new SolidColorBrush(RingColor(ordered[i].Key, i))));
         if (other > 0)
             segments.Add((other, restBrush));
 
@@ -461,7 +491,7 @@ public partial class MainWindow : Window
             _detailWindow.Activate();
             return;
         }
-        _detailWindow = new DetailWindow(_store) { Owner = this };
+        _detailWindow = new DetailWindow(_store, _tracker) { Owner = this };
         _detailWindow.Show();
     }
 
