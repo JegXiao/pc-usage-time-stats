@@ -65,6 +65,13 @@ public partial class MainWindow : Window
         // 补齐应用图标映射（历史应用当前未运行也能显示图标）
         AppIconProvider.ScanRunning();
 
+        // 从睡眠唤醒后回到今天（常见场景：合盖过夜，次日打开仍停在昨天）
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, args) =>
+        {
+            if (args.Mode == Microsoft.Win32.PowerModes.Resume)
+                Dispatcher.BeginInvoke(ResetToToday);
+        };
+
         _pollTimer.Interval = TimeSpan.FromSeconds(2);
         _pollTimer.Tick += PollTick;
         _pollTimer.Start();
@@ -143,8 +150,34 @@ public partial class MainWindow : Window
             _tracker.Record(_store, elapsed);
         _store.SaveThrottled();
 
-        if (DateOnly.FromDateTime(DateTime.Today) != _viewDate && _viewDate == DateOnly.FromDateTime(now))
-            RefreshUi();
+        CheckDayRollover();
+    }
+
+    /// <summary>上次已知的"今天"，用于检测跨天。</summary>
+    private DateOnly _today = DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>
+    /// 跨天检测：若用户停留在旧的"今天"，自动跟到新的一天。
+    /// （程序常驻不重启时，日期不会自己变，会导致第二天仍显示昨天。）
+    /// </summary>
+    private void CheckDayRollover()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (today == _today) return;
+
+        if (_viewDate == _today)
+            _viewDate = today; // 停留在"今天"时跟随；用户在翻历史则不打扰
+
+        _today = today;
+        RefreshUi();
+    }
+
+    /// <summary>回到今天（从睡眠唤醒 / 再次启动时调用）。</summary>
+    public void ResetToToday()
+    {
+        _viewDate = DateOnly.FromDateTime(DateTime.Today);
+        _today = _viewDate;
+        RefreshUi();
     }
 
     // ---- UI ----
@@ -194,7 +227,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>应用代表色：图标平均色，取不到则用内置调色板。</summary>
+    /// <summary>应用代表色：图标平均色，取不到则用内置调色板。同一应用颜色始终固定。</summary>
     private static Color RingColor(string appName, int index)
     {
         var avg = AppIconProvider.GetAverageColor(appName);
@@ -297,6 +330,7 @@ public partial class MainWindow : Window
         var segments = new List<(long seconds, Brush brush)>();
         for (int i = 0; i < ordered.Count && i < TopN; i++)
             segments.Add((ordered[i].Value, new SolidColorBrush(RingColor(ordered[i].Key, i))));
+
         if (other > 0)
             segments.Add((other, restBrush));
 

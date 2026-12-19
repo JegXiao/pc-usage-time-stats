@@ -176,16 +176,38 @@ public static class AppIconProvider
         using var bmp = icon.ToBitmap();
         using var small = new System.Drawing.Bitmap(bmp, new System.Drawing.Size(16, 16));
 
+        // 只采信中亮像素：纯黑描边、纯白背景会把平均色拉成脏灰/暗色
         long r = 0, g = 0, b = 0;
         int n = 0;
+        long rAll = 0, gAll = 0, bAll = 0;
+        int nAll = 0;
+
         for (int y = 0; y < 16; y++)
         {
             for (int x = 0; x < 16; x++)
             {
                 var p = small.GetPixel(x, y);
-                if (p.A < 100) continue; // 跳过透明像素，避免把边缘混成灰
+                if (p.A < 100) continue; // 跳过透明像素
+
+                rAll += p.R; gAll += p.G; bAll += p.B; nAll++;
+
+                int max = Math.Max(p.R, Math.Max(p.G, p.B));
+                int min = Math.Min(p.R, Math.Min(p.G, p.B));
+                double v = max / 255.0;
+                double s = max == 0 ? 0 : (max - min) / (double)max;
+
+                // 排除极暗（V<0.18）与近白（V>0.96 且几乎无彩）的像素
+                if (v < 0.18) continue;
+                if (v > 0.96 && s < 0.15) continue;
+
                 r += p.R; g += p.G; b += p.B; n++;
             }
+        }
+
+        if (n < 8 && nAll > 0)
+        {
+            // 有效像素太少（多为黑白图标），退回全量平均
+            r = rAll; g = gAll; b = bAll; n = nAll;
         }
         if (n == 0) return Color.FromRgb(0x8A, 0x8A, 0x8A);
 
@@ -193,21 +215,27 @@ public static class AppIconProvider
         return NormalizeForRing(avg);
     }
 
-    /// <summary>提饱和度、约束亮度，避免纯白/纯黑图标在圆环上不可见。</summary>
+    /// <summary>
+    /// 归一化为圆环可用的鲜明色：整体抬亮 + 提高饱和度，
+    /// 避免图标平均色偏暗时变成橄榄/棕/脏灰；同时保证浅色主题下仍有对比。
+    /// </summary>
     private static Color NormalizeForRing(Color c)
     {
         RgbToHsv(c.R, c.G, c.B, out var h, out var s, out var v);
 
-        if (s < 0.08)
+        if (s < 0.06)
         {
-            // 近似灰阶图标：保持中性，只保证亮度可辨
-            s = 0.05;
-            v = Math.Clamp(v, 0.45, 0.75);
+            // 近乎无彩色（纯灰图标）：保持中性，亮度取中间值
+            s = 0.04;
+            v = 0.62;
         }
         else
         {
-            s = Math.Clamp(s * 1.5 + 0.12, 0.42, 0.95);
-            v = Math.Clamp(v, 0.45, 0.9);
+            // 饱和度：低饱和也拉到 0.62 以上，颜色更"鲜"
+            s = Math.Clamp(s * 1.45 + 0.22, 0.62, 0.96);
+
+            // 亮度：把暗色整体抬起来（暗 0.2 → 0.66），过亮的压到 0.88
+            v = Math.Clamp(v * 0.55 + 0.55, 0.70, 0.88);
         }
 
         HsvToRgb(h, s, v, out var r, out var g, out var b);

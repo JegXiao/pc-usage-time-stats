@@ -9,9 +9,9 @@
         <Nullable>enable</Nullable>
         <RootNamespace>ComputerUsageStats</RootNamespace>
         <ApplicationIcon>app.ico</ApplicationIcon>
-        <Version>2.23.0.0</Version>
-        <FileVersion>2.23.0.0</FileVersion>
-        <ProductVersion>2.23</ProductVersion>
+        <Version>3.0.0.0</Version>
+        <FileVersion>3.0.0.0</FileVersion>
+        <ProductVersion>3.0</ProductVersion>
     </PropertyGroup>
 
     <ItemGroup>
